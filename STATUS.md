@@ -71,6 +71,10 @@
   明示 ChatGPT 未独立读取 PHP 源码；对照验收见
   `from-muse/b1-precheck/14-V1.3.1补充修订与验收报告.md`。
   未建账号/视图、未执行 SQL，U7/Cron 仍 BLOCKED，B1 不具备启动条件。
-- 下一步：CHEN 与 ChatGPT 再次审核 V1.9.3（含 T13 修正） → CHEN 明确授权后才议
+- 全流程复核（2026-12-26）：按十阶段复核 V1.3.1，修正 Q11
+  goods_fen NULL 分类、Q9 计数口径等 6 处，14 号升级 22 问验收；
+  U7/Cron 仍 BLOCKED，B1 不具备启动条件，无生产变更。
+- 下一步：CHEN 与 ChatGPT 审核 V1.3.1 全流程复核与 V1.9.3（含 T13 修正），
+  并决策是否批准方案 A（管理员代执行聚合核查）；CHEN 明确授权后才议
   后续批次。未授权建表/SQL，未授权进 B1、未授权碰生产、
   未授权 APP B/C/D。cron 阶段 A 仍 BLOCKED；U1–U9 已核查（结果见 b1-precheck），阻断未解除。
