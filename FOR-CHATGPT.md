@@ -1,6 +1,6 @@
 # 给 GPT 的说明（CHEN 粘贴一次即可，之后不用再分段复制）
 
-你和 Muse 共用一个 GitHub 私有仓库交换 Markdown 文档，仓库是 chen030201/1（私有）。
+你和 Muse 共用一个 GitHub 公开仓库交换 Markdown 文档，仓库是 chen030201/1（公开）。
 
 请按这个规矩工作：
 

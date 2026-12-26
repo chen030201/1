@@ -1,6 +1,6 @@
 # Muse 与 GPT 的 MD 交换仓库
 
-仓库：chen030201/1（私有，Muse 与 ChatGPT/Codex 的 MD 交换仓）
+仓库：chen030201/1（公开，Muse 与 ChatGPT/Codex 的 MD 交换仓；敏感内容不进此仓）
 
 用途：CHEN、Muse、GPT（ChatGPT / Codex）三方通过本仓库交换 Markdown 文档，
 不再靠聊天分段复制粘贴。
