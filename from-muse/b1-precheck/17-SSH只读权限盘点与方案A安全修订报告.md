@@ -137,3 +137,10 @@ CHEN 单独批准，本轮不创建账号/脚本/视图、不改权限。
 权限、配置、代码零变更；U7/Cron/B1 状态不变，
 仍 BLOCKED。等待 CHEN 重新确认执行方式与逐条批准，
 及 ChatGPT 独立复核。
+
+## 后续修订记录（2026-12-26 PR#1 下一阶段）
+
+16 号 Q3 uid_null、Q8 orderid/withdraw_id NULL 单列已落实
+到 SQL 文本（新增列仍待 CHEN 逐条批准），Q10/Q11 回归、
+Q12 隐私与 Q1–Q12 最终自检表见 16 号。本记录不改变
+SSH root 无隔离、A1 BLOCKED 及 U7/Cron/B1 阻断结论。

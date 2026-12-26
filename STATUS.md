@@ -97,6 +97,11 @@
   新增列待逐条批准。报告见
   `from-muse/b1-precheck/17-SSH只读权限盘点与方案A安全修订报告.md`；
   06/11/14 同步。未执行 SQL，U7/Cron/B1 仍 BLOCKED。
+- PR#1 下一阶段修订（2026-12-26）：16 号 Q3 补 uid_null
+  分类、Q8 补 orderid/withdraw_id NULL 单列，Q10/Q11 回归、
+  Q12 差分风险与 >=5 待批准口径、Q1–Q12 最终自检表已入
+  16 号；只改文档未执行 SQL，Q7 HMAC 与 A1 仍 BLOCKED，
+  U7/Cron/B1 仍 BLOCKED，等 CHEN/ChatGPT 复核。
 - 下一步：CHEN 与 ChatGPT 审核 V1.3.1 全流程复核、V1.9.3（含 T13 修正）
   与 17 号 SSH 盘点修订；CHEN 重新确认执行方式（A1 BLOCKED /
   A2 本人 / A3 单独授权 / 最小权限方案论证）并逐条批准 16 号 SQL 后才议
