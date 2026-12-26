@@ -1,0 +1,85 @@
+openapi: 3.1.0
+info:
+  title: GitHub MD Exchange Repo Writer
+  description: Read and write Markdown files in the public exchange repository chen030201/1 only.
+  version: 1.0.0
+servers:
+  - url: https://api.github.com
+paths:
+  /repos/chen030201/1/contents/{path}:
+    get:
+      operationId: getFile
+      summary: Read a file or list a directory in chen030201/1
+      parameters:
+        - name: path
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Repository-relative path, for example STATUS.md or docs/example.md
+        - name: ref
+          in: query
+          required: false
+          schema:
+            type: string
+            default: main
+      responses:
+        '200':
+          description: File metadata and base64 content, or directory listing
+    put:
+      operationId: createOrUpdateFile
+      summary: Create or update one file in chen030201/1 on main
+      parameters:
+        - name: path
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Repository-relative path, for example from-gpt/2026-12-26-review.md
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - message
+                - content
+              properties:
+                message:
+                  type: string
+                  description: Commit message
+                content:
+                  type: string
+                  description: Full file content encoded as base64 of UTF-8 bytes
+                sha:
+                  type: string
+                  description: Current blob SHA, required only when updating an existing file
+                branch:
+                  type: string
+                  default: main
+      responses:
+        '200':
+          description: File updated
+        '201':
+          description: File created
+  /repos/chen030201/1/commits:
+    get:
+      operationId: listCommits
+      summary: List recent commits to verify a write landed
+      parameters:
+        - name: sha
+          in: query
+          required: false
+          schema:
+            type: string
+            default: main
+        - name: per_page
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 5
+      responses:
+        '200':
+          description: Recent commits
