@@ -46,6 +46,14 @@
   最小授权（8 表，config 移出，排除表结构改管理员代跑），
   对照验收见 `from-muse/b1-precheck/12-最小权限修订V1.1对照与验收.md`；
   未建账号，U7/Cron 仍 BLOCKED，不代表批准建号/访问生产/B1。
+- 只读访问方案 V1.2 严格修订（2026-12-26）：现行口径
+  `from-muse/b1-precheck/11-生产数据库只读访问现状与安全方案V1.2.md`
+  取代 V1.1（旧 11/12 存档）；U3 JOIN 修正 `o.merchant_id=m.id`
+  （静态证据，生产 NOT VERIFIED）、删除一切生产写操作试探只认
+  SHOW GRANTS、八表逐项审核删 dish_id 多余授权、06 补查 SQL
+  改 Q1–Q12 只引用授权列；对照验收见
+  `from-muse/b1-precheck/12-V1.2修订对照与验收报告.md`。
+  未建账号、未执行 SQL，U7/Cron 仍 BLOCKED，B1 不具备启动条件。
 - 下一步：CHEN 与 ChatGPT 再次审核 V1.9.3（含 T13 修正） → CHEN 明确授权后才议
   后续批次。未授权建表/SQL，未授权进 B1、未授权碰生产、
   未授权 APP B/C/D。cron 阶段 A 仍 BLOCKED；U1–U9 已核查（结果见 b1-precheck），阻断未解除。
