@@ -38,6 +38,10 @@
   `LEFT(uniq_key, 9) = 'settle_m_'/'settle_r_'`
   （见 `from-muse/b1-precheck/10-SQL条件修正对照与验收.md`）；
   U7/Cron 仍 BLOCKED，未取得新生产证据，B1 仍不具备启动条件。
+- 生产 DB 只读访问准备（2026-12-26）：MariaDB 10.11.14 active、
+  仅监听 127.0.0.1:3306、11 张外卖表文件存在；独立只读账号方案
+  见 `from-muse/b1-precheck/11-生产数据库只读访问现状与安全方案.md`，
+  待 CHEN 批准，未建账号。U7/Cron 仍 BLOCKED，B1 不启动。
 - 下一步：CHEN 与 ChatGPT 再次审核 V1.9.3（含 T13 修正） → CHEN 明确授权后才议
   后续批次。未授权建表/SQL，未授权进 B1、未授权碰生产、
   未授权 APP B/C/D。cron 阶段 A 仍 BLOCKED；U1–U9 已核查（结果见 b1-precheck），阻断未解除。
