@@ -107,3 +107,13 @@
   A2 本人 / A3 单独授权 / 最小权限方案论证）并逐条批准 16 号 SQL 后才议
   后续批次。未授权建表/SQL，未授权进 B1、未授权碰生产、
   未授权 APP B/C/D。cron 阶段 A 仍 BLOCKED；U1–U9 已核查（结果见 b1-precheck），阻断未解除。
+
+
+## ChatGPT 独立复核更新（2026-12-26，PR #1）
+
+- GPT 审查意见：`from-gpt/2026-12-26-PR1下一阶段独立审查意见.md`。
+- 审查分支：`ssh-permission-audit-v1`；PR #1 保持 Open，未合并。
+- 16 号 SQL 清单的 Q3/Q8/Q10/Q11/Q12 已按当前分支原文复核。Q3 的 `uid_null`、Q8 的两个 NULL 计数、Q10 的 amount NULL、Q11 零金额异常分类均已体现在 SQL 文本；新增列仍待 CHEN 逐项批准。
+- 独立审查提出待修订项：Q3 订单 merchant_id NULL/0 与非零但无匹配商家行仍被合并；Q12 `COUNT(uid)`/`COUNT(id)` 不等于去重人数；Q8 空表时 SUM 可能返回 NULL；Q4/Q11 的 COUNT(orderid) 依赖生产主键非空约束。
+- 下一步由 Muse 仅修订 Markdown 并提交复核，不执行 SQL、不连生产、不建账号/脚本/视图、不改权限/代码、不部署。
+- SSH root 导致 A1 仍 BLOCKED；Q7 HMAC、U7、Cron 阶段 A、B1 仍 BLOCKED。所有生产核查及 B1 开发授权继续等待 CHEN 单独确认。
