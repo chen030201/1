@@ -88,34 +88,27 @@ SELECT status, settle_status, COUNT(orderid) c, SUM(merchant_fen) mf,
 
 - 目的：U3 未结算商家归属分类+商家开业分布
 - 涉及表/字段：pre_waimai_order: settle_status/merchant_id/orderid/merchant_fen；pre_waimai_merchant: id/uid/is_open
-- 预期输出列：settle_status, k（order_merchant_id_null/
-  order_merchant_id_zero/merchant_row_missing/uid_null/
-  sample_merchant_uid0/normal）, c, orderid_null_c, mf；
-  is_open, c（聚合）
-- 个人信息风险：低：uid 仅作 NULL/=0 判断，不输出原值；
-  小分组 mf 仍可能接近单商家金额，回传前人工复核
+- 预期输出列：settle_status, k（merchant_missing/uid_null/
+  sample_merchant_uid0/normal）, c, mf；is_open, c（聚合）
+- 个人信息风险：低：uid 仅作 NULL/=0 判断不输出原值
 - 对应 U 项：U3
-- NULL/重复/异常处理：先区分订单 merchant_id 为 NULL、为 0、
-  非零但未匹配商家行，再区分商家 uid NULL/0/正常；不再把
-  订单缺失关联键与商家行缺失混为一类。COUNT(*) 统计订单行，
-  orderid_null_c 单列避免 COUNT(orderid) 静默漏计 NULL；
-  SUM(merchant_fen) 忽略 NULL 金额，mf 不含 NULL 行。
-  新增分类与 orderid_null_c 见文末待批准清单。生产字段/
-  主键唯一性未验证，不预设 PASS。
+- NULL/重复/异常处理：修订后 m.uid IS NULL 独立归 uid_null，
+  不再落入 normal；normal 仅表示商家记录存在且 uid 非 NULL、
+  非 0；merchant_missing 保留，merchant_id 为 NULL/0 亦落此
+  分类，须与商家行缺失分开解释、不得直接认定商家不存在；
+  SUM(merchant_fen) 忽略 NULL 金额，mf 不含 NULL 行；
+  小分组 mf 可能接近单商家金额，回传前人工复核。
+  新增 uid_null 分类见文末待批准清单。生产未验证，不预设 PASS。
 - CHEN 批准：☐ 批准执行
 
 ```sql
 -- Q3 U3 未结算商家归属分类（merchant_id 关联商家主键 id；
--- 修订：拆分订单关联键缺失/商家行缺失/商家 UID NULL，不输出 UID）
+-- 修订：uid NULL 独立分类，不输出原始 UID；新增分类待批准）
 SELECT o.settle_status,
-  CASE WHEN o.merchant_id IS NULL THEN 'order_merchant_id_null'
-       WHEN o.merchant_id=0 THEN 'order_merchant_id_zero'
-       WHEN m.id IS NULL THEN 'merchant_row_missing'
+  CASE WHEN m.id IS NULL THEN 'merchant_missing'
        WHEN m.uid IS NULL THEN 'uid_null'
-       WHEN m.uid=0 THEN 'sample_merchant_uid0'
-       ELSE 'normal' END k,
-  COUNT(*) c, SUM(o.orderid IS NULL) orderid_null_c,
-  SUM(o.merchant_fen) mf
+       WHEN m.uid=0 THEN 'sample_merchant_uid0' ELSE 'normal' END k,
+  COUNT(o.orderid) c, SUM(o.merchant_fen) mf
   FROM pre_waimai_order o LEFT JOIN pre_waimai_merchant m
   ON o.merchant_id=m.id WHERE o.settle_status=0
   GROUP BY o.settle_status, k;
@@ -670,7 +663,7 @@ SELECT role, status, COUNT(id) c, SUM(amount_fen) amt,
 | Q10 | 逐单差额分类两组子查询（正/负/相等/缺流水/重复/无法归类/diff 合计）+无法归类流水式 | 合计相等不认定正确，正负重复无法归类分开 |
 | Q11 | goods_zero_item_positive_c、goods_zero_item_zero_c、goods_zero_abnormal_item_c、goods_positive_item_zero_c、price_zero_c、item_orderid_missing_c、abnormal_row_c | 零金额异常明细与 NULL/负价/qty 异常单列 |
 | Q12 | HAVING COUNT>=5、钱包 CASE 抑制与 suppressed 列 | 小样本最小人数抑制，防合计推断个人金额 |
-| Q3 | order_merchant_id_null/order_merchant_id_zero/merchant_row_missing/uid_null 分类、orderid_null_c、COUNT(*) | 区分订单关联键缺失与商家行缺失；避免 COUNT(orderid) 漏计 NULL |
+| Q3 | uid_null 分类 | m.uid NULL 原落 normal 掩盖异常，修订后独立分类 |
 | Q8 | orderid_null_c、withdraw_id_null_c、orderid_zero_c、withdraw_id_zero_c | NULL 不等于 0，分别单列，分类可重叠不相加 |
 
 ## 16 号清单最终自检（2026-12-26，Q1–Q12+结构代跑）
