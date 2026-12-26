@@ -64,6 +64,13 @@
   （生产 NOT VERIFIED）；对照验收见
   `from-muse/b1-precheck/13-V1.3技术安全修订对照与验收报告.md`。
   未建账号/视图、未执行 SQL，U7/Cron 仍 BLOCKED，B1 不具备启动条件。
+- 只读访问方案 V1.3.1 补充修订（2026-12-26）：现行口径
+  `from-muse/b1-precheck/11-生产数据库只读访问现状与安全方案V1.3.1.md`
+  取代 V1.3；Q11 改逐订单核对（总额相等不证明逐单正确）、
+  Q7 不再输出完整 uniq_key（组数/分类/SHA2 前 12 位脱敏）、
+  明示 ChatGPT 未独立读取 PHP 源码；对照验收见
+  `from-muse/b1-precheck/14-V1.3.1补充修订与验收报告.md`。
+  未建账号/视图、未执行 SQL，U7/Cron 仍 BLOCKED，B1 不具备启动条件。
 - 下一步：CHEN 与 ChatGPT 再次审核 V1.9.3（含 T13 修正） → CHEN 明确授权后才议
   后续批次。未授权建表/SQL，未授权进 B1、未授权碰生产、
   未授权 APP B/C/D。cron 阶段 A 仍 BLOCKED；U1–U9 已核查（结果见 b1-precheck），阻断未解除。
