@@ -23,6 +23,15 @@
 - 剩余待 CHEN 决策：abandon 后再操作/误放弃纠正、审计表保留期、
   本人解绑申诉升级时限、全局停用安全档标准等
   （见验收报告第五节）。
+- B1 前置只读核查 V1.0 已完成（2026-12-26，报告在
+  `from-muse/b1-precheck/01–07`）：结论**不具备进入 B1 的条件，
+  继续保持 BLOCKED**。U2/U5/U8 PASS，U1/U9 PARTIAL，
+  U3/U4/U7 BLOCKED，U6 NOT VERIFIED；生产代码与基底 md5 一致，
+  但生产 DB 无只读通道（免密被拒）、U7 硬门槛未过、
+  Cron 阶段 A 未实测。APP A 盘点完成（无外卖页/接口/身份入口），
+  待 CHEN 确认。待 CHEN 决策：DB 只读通道、独立测试环境、
+  U3 分类、APP 盘点确认与 B/C/D 授权等（见 06 阻断清单）。
+  核查不构成 B1 授权，未启动 B1、未碰生产写入。
 - 下一步：CHEN 与 ChatGPT 再次审核 V1.9.3（含 T13 修正） → CHEN 明确授权后才议
   后续批次。未授权建表/SQL，未授权进 B1、未授权碰生产、
-  未授权 APP B/C/D。cron 阶段 A 仍 BLOCKED，U1–U9 未执行。
+  未授权 APP B/C/D。cron 阶段 A 仍 BLOCKED；U1–U9 已核查（结果见 b1-precheck），阻断未解除。
