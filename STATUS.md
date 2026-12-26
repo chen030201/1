@@ -33,6 +33,11 @@
   待 CHEN 确认。待 CHEN 决策：DB 只读通道、独立测试环境、
   U3 分类、APP 盘点确认与 B/C/D 授权等（见 06 阻断清单）。
   核查不构成 B1 授权，未启动 B1、未碰生产写入。
+- SQL 条件修正（2026-12-26）：补查 SQL 与 V1.9.3 统计口径中
+  `uniq_key LIKE 'settle_m_%'/'settle_r_%'` 已改
+  `LEFT(uniq_key, 9) = 'settle_m_'/'settle_r_'`
+  （见 `from-muse/b1-precheck/10-SQL条件修正对照与验收.md`）；
+  U7/Cron 仍 BLOCKED，未取得新生产证据，B1 仍不具备启动条件。
 - 下一步：CHEN 与 ChatGPT 再次审核 V1.9.3（含 T13 修正） → CHEN 明确授权后才议
   后续批次。未授权建表/SQL，未授权进 B1、未授权碰生产、
   未授权 APP B/C/D。cron 阶段 A 仍 BLOCKED；U1–U9 已核查（结果见 b1-precheck），阻断未解除。
