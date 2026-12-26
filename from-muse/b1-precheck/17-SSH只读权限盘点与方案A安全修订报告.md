@@ -144,3 +144,19 @@ CHEN 单独批准，本轮不创建账号/脚本/视图、不改权限。
 到 SQL 文本（新增列仍待 CHEN 逐条批准），Q10/Q11 回归、
 Q12 隐私与 Q1–Q12 最终自检表见 16 号。本记录不改变
 SSH root 无隔离、A1 BLOCKED 及 U7/Cron/B1 阻断结论。
+
+
+## GPT 下一阶段审查四项逐项验收（2026-12-26）
+
+依据 `from-gpt/2026-12-26-PR1下一阶段独立审查意见.md`，
+只改 Markdown，未执行 SQL、未连生产、未合并 PR。
+
+| 项 | 处理结果 | 落点 |
+|---|---|---|
+| P1 Q3 merchant_missing 合并异常 | 已修订：三拆 merchant_id_null/merchant_id_zero/merchant_row_missing，保留 uid_null/uid0/normal；COUNT(o.orderid) 漏计 NULL 风险明示，主键非空待结构代跑 NOT VERIFIED；新增分类入待批准清单 | 16 号 Q3、06 号 Q3 同步 |
+| P2 Q12 >=5 非五人证明 | 已修订口径：COUNT(uid)/COUNT(id) 明示为行数/记录数阈值，不宣称至少五人；COUNT(DISTINCT uid) 去重候选待结构确认人员标识与一人多行+CHEN 批准，未擅自改写；差分风险保留 | 16 号 Q12、06 号 Q12 注释 |
+| P3 Q8 空表 SUM=NULL | 已明示：空表 SUM 返回 NULL=无输入行非零异常；COALESCE 口径列待批准选项未擅自改写；说明与 SQL 一致 | 16 号 Q8 |
+| P4 Q4/Q11 COUNT(orderid) 依赖主键 | 已明示依赖 orderid NOT NULL 主键，生产 DDL 未证实保持 NOT VERIFIED；结构代跑核实项明确（主键/唯一索引/关联键可空/人员标识） | 16 号 Q4/Q11/结构代跑 |
+
+14 号无 Q3/Q12 人数口径引用，未改。本记录不解除
+U7/Cron/B1/A1/Q7 HMAC 任何阻断，等 CHEN/ChatGPT 复核。

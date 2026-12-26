@@ -102,18 +102,15 @@
   Q12 差分风险与 >=5 待批准口径、Q1–Q12 最终自检表已入
   16 号；只改文档未执行 SQL，Q7 HMAC 与 A1 仍 BLOCKED，
   U7/Cron/B1 仍 BLOCKED，等 CHEN/ChatGPT 复核。
+- GPT 下一阶段审查四项修订（2026-12-26，PR#1 分支）：
+  Q3 merchant_missing 三拆、Q12 >=5 改行数/记录数口径
+  非五人证明（去重候选待结构确认+批准）、Q8 空表
+  SUM=NULL 明示（COALESCE 待批准选项）、Q4/Q11
+  COUNT(orderid) 主键依赖 NOT VERIFIED；逐项验收见
+  17 号报告追加节。只改文档未执行 SQL，U7/Cron/B1/
+  A1/Q7 仍 BLOCKED，等 CHEN/ChatGPT 复核。
 - 下一步：CHEN 与 ChatGPT 审核 V1.3.1 全流程复核、V1.9.3（含 T13 修正）
   与 17 号 SSH 盘点修订；CHEN 重新确认执行方式（A1 BLOCKED /
   A2 本人 / A3 单独授权 / 最小权限方案论证）并逐条批准 16 号 SQL 后才议
   后续批次。未授权建表/SQL，未授权进 B1、未授权碰生产、
   未授权 APP B/C/D。cron 阶段 A 仍 BLOCKED；U1–U9 已核查（结果见 b1-precheck），阻断未解除。
-
-
-## ChatGPT 独立复核更新（2026-12-26，PR #1）
-
-- GPT 审查意见：`from-gpt/2026-12-26-PR1下一阶段独立审查意见.md`。
-- 审查分支：`ssh-permission-audit-v1`；PR #1 保持 Open，未合并。
-- 16 号 SQL 清单的 Q3/Q8/Q10/Q11/Q12 已按当前分支原文复核。Q3 的 `uid_null`、Q8 的两个 NULL 计数、Q10 的 amount NULL、Q11 零金额异常分类均已体现在 SQL 文本；新增列仍待 CHEN 逐项批准。
-- 独立审查提出待修订项：Q3 订单 merchant_id NULL/0 与非零但无匹配商家行仍被合并；Q12 `COUNT(uid)`/`COUNT(id)` 不等于去重人数；Q8 空表时 SUM 可能返回 NULL；Q4/Q11 的 COUNT(orderid) 依赖生产主键非空约束。
-- 下一步由 Muse 仅修订 Markdown 并提交复核，不执行 SQL、不连生产、不建账号/脚本/视图、不改权限/代码、不部署。
-- SSH root 导致 A1 仍 BLOCKED；Q7 HMAC、U7、Cron 阶段 A、B1 仍 BLOCKED。所有生产核查及 B1 开发授权继续等待 CHEN 单独确认。

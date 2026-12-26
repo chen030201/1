@@ -47,6 +47,13 @@
 - 个人信息风险：低（结构文本；默认值中如含敏感字面量须脱敏）。
 - 对应 U 项：U6、U1、U4/Q1 前置、U2 cron 行前置。
 - NULL/重复/异常处理：结构文本不含业务行；默认值含敏感字面量须脱敏后回传。生产未验证，不预设 PASS。
+- 结构代跑须明确核实项（GPT P1/P4）：pre_waimai_order.orderid
+  是否 NOT NULL 主键（决定 Q3/Q4/Q11 等 COUNT(orderid)
+  能否作订单行数）、各表主键/唯一索引、merchant_id/
+  orderid/withdraw_id 类型与可空性、rider/wallet/withdraw
+  人员标识字段与一人多行约束（决定 Q12 去重人数口径）。
+  代跑结果回传前，上述均 NOT VERIFIED，本地代码/历史
+  备份不替代生产 DDL。
 - CHEN 批准：☐ 批准执行
 
 
@@ -88,14 +95,23 @@ SELECT status, settle_status, COUNT(orderid) c, SUM(merchant_fen) mf,
 
 - 目的：U3 未结算商家归属分类+商家开业分布
 - 涉及表/字段：pre_waimai_order: settle_status/merchant_id/orderid/merchant_fen；pre_waimai_merchant: id/uid/is_open
-- 预期输出列：settle_status, k（merchant_missing/uid_null/
+- 预期输出列：settle_status, k（merchant_id_null/
+  merchant_id_zero/merchant_row_missing/uid_null/
   sample_merchant_uid0/normal）, c, mf；is_open, c（聚合）
+  （merchant_missing 三拆为新增分类，见文末待批准清单）
 - 个人信息风险：低：uid 仅作 NULL/=0 判断不输出原值
 - 对应 U 项：U3
 - NULL/重复/异常处理：修订后 m.uid IS NULL 独立归 uid_null，
   不再落入 normal；normal 仅表示商家记录存在且 uid 非 NULL、
-  非 0；merchant_missing 保留，merchant_id 为 NULL/0 亦落此
-  分类，须与商家行缺失分开解释、不得直接认定商家不存在；
+  非 0；原 merchant_missing 已三拆：订单 merchant_id
+  IS NULL（merchant_id_null）、merchant_id=0
+  （merchant_id_zero）、非零但未匹配商家行
+  （merchant_row_missing），三者成因不同不得合并解释、
+  不得直接认定商家不存在（GPT P1 修订，新增分类待批准）；
+  COUNT(o.orderid) 只计 orderid 非 NULL 行，若 orderid
+  可为 NULL 会漏计订单行，c 不等于订单行数；orderid
+  是否 NOT NULL 主键须结构代跑 DDL 证实，证实前
+  NOT VERIFIED，不得把 c 当无条件可靠订单数（见 P4）；
   SUM(merchant_fen) 忽略 NULL 金额，mf 不含 NULL 行；
   小分组 mf 可能接近单商家金额，回传前人工复核。
   新增 uid_null 分类见文末待批准清单。生产未验证，不预设 PASS。
@@ -103,9 +119,14 @@ SELECT status, settle_status, COUNT(orderid) c, SUM(merchant_fen) mf,
 
 ```sql
 -- Q3 U3 未结算商家归属分类（merchant_id 关联商家主键 id；
--- 修订：uid NULL 独立分类，不输出原始 UID；新增分类待批准）
+-- 修订：uid NULL 独立分类，merchant_missing 三拆为
+-- merchant_id NULL/0/非零未匹配商家行，不输出原始 UID；
+-- 新增分类待批准；COUNT(o.orderid) 漏计 orderid NULL 行
+-- 风险见上，主键非空待结构代跑证实 NOT VERIFIED）
 SELECT o.settle_status,
-  CASE WHEN m.id IS NULL THEN 'merchant_missing'
+  CASE WHEN o.merchant_id IS NULL THEN 'merchant_id_null'
+       WHEN o.merchant_id=0 THEN 'merchant_id_zero'
+       WHEN m.id IS NULL THEN 'merchant_row_missing'
        WHEN m.uid IS NULL THEN 'uid_null'
        WHEN m.uid=0 THEN 'sample_merchant_uid0' ELSE 'normal' END k,
   COUNT(o.orderid) c, SUM(o.merchant_fen) mf
@@ -128,7 +149,11 @@ SELECT is_open, COUNT(id) c FROM pre_waimai_merchant GROUP BY is_open;
   NULL 缺失、可比行数三者单列，mismatch+null+match 应等于 c
   （match 不单独输出时以 comparable-mismatch 核对）；合计 SUM 忽略
   NULL，合计相等不证明逐行正确；重复订单行本条不判定。
-  生产未验证，不预设 PASS。
+  生产未验证，不预设 PASS。COUNT(orderid) 作订单总行数
+  依赖 orderid 为 NOT NULL 主键：若 orderid 可为 NULL，
+  c 及 mismatch+null+match=c 对账均漏计 NULL 行；
+  生产 DDL 未代跑证实前 NOT VERIFIED，本地代码/历史备份
+  不替代生产 DDL（GPT P4，结构代跑核实项见下）。
 - 个人信息风险：低：合计与计数，dateline 仅 min/max
 - 对应 U 项：U1 旁证/U7/U8
 - CHEN 批准：☐ 批准执行
@@ -267,6 +292,12 @@ SELECT k, COUNT(*) dup_groups, SUM(c) dup_records FROM (
   不得把 Q8 计数当全部无法归类。orderid/withdraw_id 字段
   实际类型与业务含义生产未核实，标 NOT VERIFIED，
   不推断 NULL 的业务成因。不输出 UID/完整 uniq_key。
+  空表语义：本式为无 GROUP BY 的 SUM 聚合，流水表为空
+  （无输入行）时各 SUM 返回 NULL 而非 0；结果 NULL 表示
+  无输入行/无可计算值，不得自动解释为零异常，也不得
+  与「有行但计数为 0」混同。是否改 COALESCE(SUM(...),0)
+  口径列为待批准选项（见文末清单），CHEN 批准前不擅自
+  改写，执行结果须注明表是否为空（GPT P3）。
   生产未验证，不预设 PASS。
 - CHEN 批准：☐ 批准执行
 
@@ -274,7 +305,9 @@ SELECT k, COUNT(*) dup_groups, SUM(c) dup_records FROM (
 -- Q8 无法归类组合（单独计数，待人工核实，不自动归类；
 -- 修订：orderid/withdraw_id NULL 分别单列，NULL 不等于 0；
 -- 各分类可重叠，子类不得相加当总数；新增列待批准；
--- 字段类型/业务含义生产 NOT VERIFIED）
+-- 字段类型/业务含义生产 NOT VERIFIED；空表时 SUM 返回
+-- NULL（无输入行），NULL 不等于零异常，COALESCE 口径
+-- 待 CHEN 批准选项，未批准不改写）
 SELECT
   SUM((LEFT(uniq_key,9) IN ('settle_m_','settle_r_')
         AND orderid=0)
@@ -500,7 +533,12 @@ SELECT COUNT(w.id) unclassifiable_flow_rows,
   qty<=0 或 >99 任一）、无明细
   （goods_zero_no_item_c）；异常零金额单不算正常零金额
   单，零金额不直接认定错误（可能为未补齐存量单）
-  也不认定正常。price=0 明细不自动判异常，单列待核实。生产未验证，
+  也不认定正常。price=0 明细不自动判异常，单列待核实。
+  COUNT(o.orderid) total_orders 及分区对账依赖 orderid
+  NOT NULL 主键：orderid 为 NULL 的订单行不计入
+  total_orders、分区和亦漏计，对账相等不证明无 NULL
+  订单行；生产 DDL 未证实前 NOT VERIFIED（GPT P4）。
+  生产未验证，
   不预设 PASS。
 - 个人信息风险：低：计数与差额聚合，无个人字段；金额口径静态证据、生产 NOT VERIFIED
 - 对应 U 项：U7④/U8 旁证
@@ -585,30 +623,45 @@ SELECT COUNT(id) item_c,
 
 - 目的：骑手/钱包/提现聚合
 - 涉及表/字段：pre_waimai_rider: status/uid/done_count/dateline；pre_waimai_wallet: uid/balance_fen/frozen_fen/total_income_fen/total_withdraw_fen/updated_at；pre_waimai_withdraw: role/status/id/amount_fen/dateline
-- 预期输出列：status 分布（仅人数>=5 组）；钱包合计
+- 预期输出列：status 分布（仅行数阈值达标组）；钱包合计
   bal/frz/inc/wd 或 suppressed 标记；role/status 分布
-  （仅人数>=5 组）（HAVING 阈值与新增列见文末待批准清单）
+  （仅记录数阈值达标组）（HAVING 阈值与新增列见文末
+  待批准清单）。注意：现行 COUNT(uid)/COUNT(id) 为
+  行数/记录数口径，不是不同人数，>=5 不证明至少五人
+  （见下 P2 修订）
 - 个人信息风险：中。仅聚合不输出个人余额，但小样本
-  合计可推断个人金额；最小人数阈值暂拟 >=5，**只是待
+  合计可推断个人金额；小样本行数/记录数阈值暂拟 >=5，**只是待
   CHEN 批准的暂拟阈值，不是绝对隐私保证**，本轮不自行
   提高或降低；**抑制/suppressed 标记不等于零风险**：
   多次查询、差分比较、已知总人数/历史合计仍可能反推出
   个人金额，聚合本身仍可能泄露，须明示并限制查询频次
-  与回传范围。被抑制组不回传组名、人数、金额；是否对
+  与回传范围。被抑制组不回传组名、行数、金额；是否对
   外声明存在被抑制组，留 CHEN 决策（声明本身可能泄露
   小样本存在性）。
-- NULL/重复/异常处理：分组人数 <5 的组整组不回传
-  （含金额与时间极值）；钱包全表人数 <5 时金额列回
-  NULL 并标 suppressed，不回精确人数；SUM 忽略 NULL
-  金额，合计不含 NULL 行；重复钱包行（同 uid 多行）
-  本条不判定。生产未验证，不预设 PASS。
+- NULL/重复/异常处理：分组行数/记录数未达阈值的组
+  整组不回传（含金额与时间极值）；钱包全表行数未达
+  阈值时金额列回 NULL 并标 suppressed，不回精确行数；
+  SUM 忽略 NULL 金额，合计不含 NULL 行。
+  人数口径（GPT P2 修订）：COUNT(uid) 统计非 NULL uid
+  行数、COUNT(id) 统计提现记录数，均不保证不同人数；
+  同一 uid 多行时行数可达 5 而实际人数少于 5，故现行
+  >=5 只是行数/记录数阈值，不得宣称已实现「至少五人」
+  阈值。若 CHEN 要求不同人数口径，候选改法为
+  COUNT(DISTINCT uid)（提现表须先确认人员标识字段），
+  但一人多行情况、人员标识可用性须生产结构代跑确认，
+  且属口径变更须 CHEN 批准后另行修订，本轮不擅自改写
+  SQL、不宣称五人阈值已实现。差分推断风险保留（见上）。
+  生产未验证，不预设 PASS。
 - 对应 U 项：U7⑥（异常提现/余额变动背景）
 - CHEN 批准：☐ 批准执行
 
 ```sql
--- Q12 骑手/钱包/提现聚合（修订：小样本最小人数抑制，
--- 暂拟阈值 >=5 待 CHEN 批准；抑制后聚合仍可能经差分
--- 等方式泄露，不认定零风险；生产未验证）
+-- Q12 骑手/钱包/提现聚合（修订：小样本抑制，暂拟阈值
+-- >=5 待 CHEN 批准；COUNT(uid)/COUNT(id) 为行数/记录数
+-- 口径非不同人数，>=5 不证明至少五人，去重人数口径
+-- COUNT(DISTINCT uid) 待结构确认与 CHEN 批准后另行修订；
+-- 抑制后聚合仍可能经差分等方式泄露，不认定零风险；
+-- 生产未验证）
 SELECT status, COUNT(uid) c, SUM(done_count) done_sum,
   MIN(dateline) mn, MAX(dateline) mx
   FROM pre_waimai_rider GROUP BY status
@@ -625,10 +678,11 @@ SELECT role, status, COUNT(id) c, SUM(amount_fen) amt,
   MIN(dateline) mn, MAX(dateline) mx
   FROM pre_waimai_withdraw GROUP BY role, status
   HAVING COUNT(id)>=5;
--- 注：被抑制组不回传组名/人数/金额；回传方须声明
+-- 注：被抑制组不回传组名/行数/金额；回传方须声明
 -- 「存在被抑制组」与否亦可能泄露小样本存在性，
--- 是否声明待 CHEN 批准时一并定。阈值 5 为暂拟值，
--- 非行业保证；人数恰在阈值附近时合计仍可能接近
+-- 是否声明待 CHEN 批准时一并定。阈值 5 为暂拟行数/
+-- 记录数阈值，非五人保证、非行业保证；行数恰在阈值
+-- 附近时合计仍可能接近
 -- 个人值，执行后回传前人工复核。
 ```
 
@@ -662,8 +716,10 @@ SELECT role, status, COUNT(id) c, SUM(amount_fen) amt,
 | Q9 | merchant_missing/uid_null/uid_mismatch、rider_missing/uid_null/uid_mismatch（订单数+行数）、LEFT JOIN 商家 | UID NULL 单列，缺失与不一致分开，不输出原始 UID |
 | Q10 | 逐单差额分类两组子查询（正/负/相等/缺流水/重复/无法归类/diff 合计）+无法归类流水式 | 合计相等不认定正确，正负重复无法归类分开 |
 | Q11 | goods_zero_item_positive_c、goods_zero_item_zero_c、goods_zero_abnormal_item_c、goods_positive_item_zero_c、price_zero_c、item_orderid_missing_c、abnormal_row_c | 零金额异常明细与 NULL/负价/qty 异常单列 |
-| Q12 | HAVING COUNT>=5、钱包 CASE 抑制与 suppressed 列 | 小样本最小人数抑制，防合计推断个人金额 |
-| Q3 | uid_null 分类 | m.uid NULL 原落 normal 掩盖异常，修订后独立分类 |
+| Q12 | HAVING COUNT>=5、钱包 CASE 抑制与 suppressed 列 | 小样本行数/记录数抑制（非五人证明），防合计推断个人金额 |
+| Q3 | uid_null 分类；merchant_missing 三拆（merchant_id_null/merchant_id_zero/merchant_row_missing） | m.uid NULL 原落 normal 掩盖异常；订单关联键 NULL/0/非零未匹配原合并一类无法区分（GPT P1） |
+| Q8 | COALESCE(SUM(...),0) 空表口径（选项，未改写） | 空表 SUM 返回 NULL 非 0，是否改 COALESCE 待 CHEN 批准（GPT P3） |
+| Q12 | COUNT(DISTINCT uid) 去重人数口径（候选，未改写） | 现行 COUNT(uid)/COUNT(id) 为行数/记录数非不同人数；去重口径待结构确认人员标识与一人多行后 CHEN 批准（GPT P2） |
 | Q8 | orderid_null_c、withdraw_id_null_c、orderid_zero_c、withdraw_id_zero_c | NULL 不等于 0，分别单列，分类可重叠不相加 |
 
 ## 16 号清单最终自检（2026-12-26，Q1–Q12+结构代跑）
@@ -678,16 +734,16 @@ SELECT role, status, COUNT(id) c, SUM(amount_fen) amt,
 | 结构代跑 | 表清单与脱敏口径明确，不读业务记录 | DDL 默认值敏感字面量须脱敏；待批准 |
 | Q1 | 降级不执行，字段 NOT VERIFIED 明示 | 结构确认后另行方案 |
 | Q2 | NULL 状态自成组、SUM 忽略 NULL 已声明 | 重复订单行不判定（背景项） |
-| Q3 | 订单 merchant_id NULL/0、非零未匹配商家行、商家 uid NULL/0/正常分开；COUNT(*)+orderid_null_c；不输出 UID | 生产字段/主键唯一性未验证；小分组 mf 复核；新增分类待批准 |
-| Q4 | 不一致/NULL/可比三列单列，对账关系写明 | merchant_fen/rider_fen NULL 行数未单列（已声明，扩展待批准） |
+| Q3 | uid_null 独立分类，merchant_missing 三拆（关联键 NULL/0/非零未匹配），normal 口径收紧，不输出 UID | COUNT(o.orderid) 漏计 NULL 风险，主键非空待结构代跑 NOT VERIFIED；小分组 mf 复核；新增分类待批准 |
+| Q4 | 不一致/NULL/可比三列单列，对账关系写明 | COUNT(orderid) 依赖主键 NOT NULL，生产 DDL 未证实 NOT VERIFIED；merchant_fen/rider_fen NULL 行数未单列（已声明，扩展待批准） |
 | Q5 | type NULL 自成组，SUM/MIN/MAX 忽略 NULL 已声明 | 重复流水见 Q7 |
 | Q6 | NULL 与空串分开 | 近空值（空格）不识别，归 Q7 other 待核实 |
 | Q7 | 不输出完整 uniq_key/任何标识，HMAC BLOCKED 保持 | HMAC 清单待单独批准；amt 忽略 NULL 已声明 |
-| Q8 | orderid/withdraw_id NULL 已单列，重叠不相加明示 | 字段类型/含义 NOT VERIFIED；组合总数不含纯 NULL 须合并读 |
+| Q8 | orderid/withdraw_id NULL 已单列，重叠不相加明示；空表 SUM=NULL 语义明示 | 字段类型/含义 NOT VERIFIED；组合总数不含纯 NULL 须合并读；COALESCE 口径待批准选项 |
 | Q9 | 缺失/UID NULL/不一致分开，订单数行数分开，不输出 UID | 骑手表行存在性不查（06 外待补充批准） |
 | Q10 | amount NULL 已纳入无法归类，总行数不重复，NOT EXISTS 判孤儿，SUM 忽略 NULL 明示，逐单差额不被总额掩盖 | 逐单分类可重叠不加总；新增子查询待批准 |
-| Q11 | 零金额异常不入正常，price/qty NULL/负/零/qty 异常分类清楚，异常不入 match/mismatch，分区对账=total_orders，孤儿明细单列，异常非零不宣称通过 | price=0 待核实；金额口径生产 NOT VERIFIED；goods_positive_item_zero_c 为 mismatch 子集不重复计入分区 |
-| Q12 | >=5 暂拟待批准非绝对保证，差分风险明示，被抑制组不回传组名人数金额，suppressed 非零风险，阈值未改 | 是否声明被抑制组待 CHEN 决策；同 uid 多钱包行不判定 |
+| Q11 | 零金额异常不入正常，price/qty NULL/负/零/qty 异常分类清楚，异常不入 match/mismatch，分区对账=total_orders，孤儿明细单列，异常非零不宣称通过 | COUNT(o.orderid) 依赖主键 NOT NULL 未证实 NOT VERIFIED；price=0 待核实；金额口径生产 NOT VERIFIED；goods_positive_item_zero_c 为 mismatch 子集不重复计入分区 |
+| Q12 | >=5 为行数/记录数阈值暂拟待批准，非不同人数证明、非绝对保证，差分风险明示，被抑制组不回传组名行数金额，suppressed 非零风险，阈值未改 | COUNT(DISTINCT uid) 去重口径待结构确认+CHEN 批准；是否声明被抑制组待 CHEN 决策；同 uid 多行不判定 |
 
 其他问题只记录不扩大范围：Q4 merchant/rider 金额 NULL
 行数单列、Q9 骑手表行存在性、Q6 近空 uniq_key 识别，
@@ -700,7 +756,8 @@ Q7 HMAC 与 SSH root A1 阻断表述未弱化，U7/Cron/B1
 - 执行方式（15 号第三节：A1 当前 BLOCKED / A2 本人备选 /
   A3 单独授权；如选 A1 须另附知悉 root 风险的单独批准）：____
 - 新增列待批准清单是否批准（逐编号）：____
-- Q12 小样本阈值（暂拟 >=5）是否批准：____
+- Q12 小样本阈值（暂拟行数/记录数 >=5，非五人证明）是否批准；是否改 COUNT(DISTINCT uid) 去重人数口径：____
+- Q8 空表 COALESCE 口径是否批准：____
 - 批准执行的编号：____
 - 不批准/暂缓的编号：____
 - 批准日期与方式：____
