@@ -345,14 +345,18 @@ SELECT
 - 涉及表/字段：pre_waimai_order: merchant_fen/rider_fen/settle_status；pre_waimai_wallet_log: uniq_key/id/amount_fen
 - 预期输出列：应结合计与到账合计（原两式保留）；
   逐单差额分类计数（正差/负差/相等/缺流水/重复流水/
-  无法归类，商家与骑手分开；新增子查询与列见文末
-  待批准清单）。
+  无法归类，商家与骑手分开）；无法归类流水总行数/
+  金额 NULL 行数/无订单号行数/孤儿行数/非 NULL 金额
+  合计（新增子查询与列见文末待批准清单）。
 - NULL/重复/异常处理：应结 ≠ 到账须分开报告；**合计相等
   不认定正确**，正负差可抵消、重复流水可与缺失抵消；
   修订后先按订单聚合流水再逐单比差额，正差（到账>应结）、
   负差（到账<应结）、相等、缺流水单列，重复流水
   （同单同前缀多行）与无法归类（应结 NULL、流水金额
-  NULL、孤儿/无订单号流水）另行计数，分类可重叠、
+  NULL、孤儿/无订单号流水）另行计数；无法归类流水式
+  总行数按行计一次，金额 NULL/无订单号/孤儿三子类可
+  重叠、子类和可大于总行数，金额合计忽略 NULL 须与
+  NULL 行数一起读；逐单分类可重叠、
   不得强行加总为总订单数。生产未验证，不预设 PASS。
 - 个人信息风险：低：合计
 - 对应 U 项：U7④⑤
@@ -420,15 +424,28 @@ SELECT
         AND orderid IS NOT NULL AND orderid<>0
       GROUP BY orderid) a ON a.orderid=o.orderid
   WHERE o.settle_status=1;
--- 无法归类流水（孤儿/无订单号/金额 NULL，行数与金额分开；
--- 金额合计忽略 NULL）：
+-- 无法归类流水（孤儿/无订单号/金额 NULL；PR#1 修订纳入
+-- amount_fen IS NULL）。总行数按流水行计一次；三个子类
+-- 可重叠（如金额 NULL 且无订单号同时计入两子类），子类
+-- 之和可大于总行数，不得相加当总数。用 NOT EXISTS 判
+-- 孤儿，避免 JOIN 订单表重复行放大计数。
+-- 金额合计 SUM 忽略 NULL 行：unclassifiable_flow_fen 只是
+-- 非 NULL 金额合计，不代表无法归类流水的完整金额，
+-- 必须与 unclassifiable_null_amt_rows 一起读。
 SELECT COUNT(w.id) unclassifiable_flow_rows,
-  SUM(w.amount_fen) unclassifiable_flow_fen,
-  SUM(w.amount_fen IS NULL) unclassifiable_null_amt_rows
+  SUM(w.amount_fen IS NULL) unclassifiable_null_amt_rows,
+  SUM(w.orderid IS NULL OR w.orderid=0)
+    unclassifiable_no_orderid_rows,
+  SUM(w.orderid IS NOT NULL AND w.orderid<>0 AND NOT EXISTS (
+    SELECT 1 FROM pre_waimai_order o
+    WHERE o.orderid=w.orderid)) unclassifiable_orphan_rows,
+  SUM(w.amount_fen) unclassifiable_flow_fen
   FROM pre_waimai_wallet_log w
-  LEFT JOIN pre_waimai_order o ON o.orderid=w.orderid
   WHERE LEFT(w.uniq_key,9) IN ('settle_m_','settle_r_')
-    AND (w.orderid IS NULL OR w.orderid=0 OR o.orderid IS NULL);
+    AND (w.amount_fen IS NULL
+      OR w.orderid IS NULL OR w.orderid=0
+      OR NOT EXISTS (SELECT 1 FROM pre_waimai_order o
+        WHERE o.orderid=w.orderid));
 ```
 
 
@@ -444,8 +461,14 @@ SELECT COUNT(w.id) unclassifiable_flow_rows,
   防 JOIN 重复累计；含 NULL/负价/qty 异常明细的订单
   归 abnormal、**排除在 match/mismatch 之外**，异常、
   无明细、NULL、孤儿任一非零时**不得宣称全部通过**，
-  只能报告可比子集结论；零金额单列子分类待人工核实，
-  不直接认定错误（可能为未补齐存量单）。生产未验证，
+  只能报告可比子集结论；零金额单分四类：明细正常金额零
+  （goods_zero_item_zero_c）、明细正常金额正
+  （goods_zero_item_positive_c）、存在异常明细
+  （goods_zero_abnormal_item_c，price/qty NULL、负价、
+  qty<=0 或 >99 任一）、无明细
+  （goods_zero_no_item_c）；异常零金额单不算正常零金额
+  单，零金额不直接认定错误（可能为未补齐存量单）
+  也不认定正常。price=0 明细不自动判异常，单列待核实。生产未验证，
   不预设 PASS。
 - 个人信息风险：低：计数与差额聚合，无个人字段；金额口径静态证据、生产 NOT VERIFIED
 - 对应 U 项：U7④/U8 旁证
@@ -467,6 +490,9 @@ SELECT COUNT(o.orderid) total_orders,
   SUM(a.orderid IS NOT NULL AND o.goods_fen=0
       AND a.null_c=0 AND a.bad_c=0 AND a.item_fen=0)
       goods_zero_item_zero_c,
+  SUM(a.orderid IS NOT NULL AND o.goods_fen=0
+      AND (a.null_c>0 OR a.bad_c>0))
+      goods_zero_abnormal_item_c,
   SUM(a.orderid IS NOT NULL AND o.goods_fen>0
       AND a.null_c=0 AND a.bad_c=0 AND a.item_fen=0)
       goods_positive_item_zero_c,
@@ -491,9 +517,13 @@ SELECT COUNT(o.orderid) total_orders,
       SUM(qty<=0 OR qty>99 OR price<0) bad_c
       FROM pre_waimai_order_item GROUP BY orderid) a
   ON a.orderid=o.orderid;
--- 分类对账：goods_null_c+no_item_c(goods 非 NULL 且无明细，含 goods_zero_no_item_c)
--- 与有明细各分类之和应等于 total_orders；goods_fen 为 NULL 的订单
--- 不计入一致/不一致/零金额，单独报告待人工核实。
+-- 分类对账（互斥分区）：goods_null_c + no_item_c（goods 非 NULL
+-- 且无明细，含 goods_zero_no_item_c）+ goods_zero_item_positive_c
+-- + goods_zero_item_zero_c + goods_zero_abnormal_item_c
+-- + abnormal_item_c + match_c + mismatch_c = total_orders；
+-- goods_zero_with_item_c = 上述零金额有明细三子类之和（校验式，
+-- 不再重复计入分区）。goods_fen 为 NULL 的订单不计入一致/
+-- 不一致/零金额，单独报告待人工核实。
 -- 孤儿明细（明细 orderid 在订单表不存在；按订单号分组与记录数分开）
 SELECT COUNT(*) orphan_orderid_groups,
   COALESCE(SUM(item_c),0) orphan_item_c FROM (
@@ -595,7 +625,7 @@ SELECT role, status, COUNT(id) c, SUM(amount_fen) amt,
 | Q4 | dateline_null_c、pay_mismatch_c/pay_null_c/pay_comparable_c、comm_mismatch_c/comm_null_c/comm_comparable_c | NULL 缺失与不一致单列，原 SUM(<> ) 忽略 NULL |
 | Q9 | merchant_missing/uid_null/uid_mismatch、rider_missing/uid_null/uid_mismatch（订单数+行数）、LEFT JOIN 商家 | UID NULL 单列，缺失与不一致分开，不输出原始 UID |
 | Q10 | 逐单差额分类两组子查询（正/负/相等/缺流水/重复/无法归类/diff 合计）+无法归类流水式 | 合计相等不认定正确，正负重复无法归类分开 |
-| Q11 | goods_zero_item_positive_c、goods_zero_item_zero_c、goods_positive_item_zero_c、price_zero_c、item_orderid_missing_c、abnormal_row_c | 零金额异常明细与 NULL/负价/qty 异常单列 |
+| Q11 | goods_zero_item_positive_c、goods_zero_item_zero_c、goods_zero_abnormal_item_c、goods_positive_item_zero_c、price_zero_c、item_orderid_missing_c、abnormal_row_c | 零金额异常明细与 NULL/负价/qty 异常单列 |
 | Q12 | HAVING COUNT>=5、钱包 CASE 抑制与 suppressed 列 | 小样本最小人数抑制，防合计推断个人金额 |
 | Q3（未改 SQL） | uid_null 分类（待补文本后另行批准） | m.uid NULL 原落 normal 掩盖异常 |
 | Q8（未改 SQL） | orderid/withdraw_id NULL 单列（待补文本后另行批准） | NULL 不等于 0 |
