@@ -24,8 +24,9 @@
   本人解绑申诉升级时限、全局停用安全档标准等
   （见验收报告第五节）。
 - B1 前置只读核查 V1.0 已完成（2026-12-26，报告在
-  `from-muse/b1-precheck/01–07`）：结论**不具备进入 B1 的条件，
-  继续保持 BLOCKED**。U2/U5/U8 PASS，U1/U9 PARTIAL，
+  `from-muse/b1-precheck/01–09`，含 V1.1 补充修订）：结论**不具备进入 B1 的条件，
+  继续保持 BLOCKED**。U8 PASS，U2 PARTIAL（代码入口已证、非代码入口未验证），
+  U5 核查完成但代码不兼容需改造（见 08），U1/U9 PARTIAL，
   U3/U4/U7 BLOCKED，U6 NOT VERIFIED；生产代码与基底 md5 一致，
   但生产 DB 无只读通道（免密被拒）、U7 硬门槛未过、
   Cron 阶段 A 未实测。APP A 盘点完成（无外卖页/接口/身份入口），
