@@ -54,6 +54,16 @@
   改 Q1–Q12 只引用授权列；对照验收见
   `from-muse/b1-precheck/12-V1.2修订对照与验收报告.md`。
   未建账号、未执行 SQL，U7/Cron 仍 BLOCKED，B1 不具备启动条件。
+- 只读访问方案 V1.3 技术安全修订（2026-12-26）：现行口径
+  `from-muse/b1-precheck/11-生产数据库只读访问现状与安全方案V1.3.md`
+  取代 V1.2；取消钱包/流水字段级直读为默认（字段级 SELECT 不能
+  强制聚合），优先方案 A 管理员代执行审核过的聚合 SQL，
+  方案 B 只读账号须单独论证；pre_common_cron 移出授权主清单
+  标 NOT VERIFIED、Q1 降级；Q11 静态证据查明 order_item.price
+  整数元、goods_fen 分，06 公式改 SUM(price*qty)*100
+  （生产 NOT VERIFIED）；对照验收见
+  `from-muse/b1-precheck/13-V1.3技术安全修订对照与验收报告.md`。
+  未建账号/视图、未执行 SQL，U7/Cron 仍 BLOCKED，B1 不具备启动条件。
 - 下一步：CHEN 与 ChatGPT 再次审核 V1.9.3（含 T13 修正） → CHEN 明确授权后才议
   后续批次。未授权建表/SQL，未授权进 B1、未授权碰生产、
   未授权 APP B/C/D。cron 阶段 A 仍 BLOCKED；U1–U9 已核查（结果见 b1-precheck），阻断未解除。
